@@ -20,22 +20,22 @@ def parse_line(line):
     title = clean(paper.get("title") or "")
     abstract = clean(paper.get("abstract") or "")
     authors = clean(paper.get("authors") or "")
-    categories  = clean(paper.get("categories") or "").split()
+    categories = clean(paper.get("categories") or "").split()
 
-    if not (arxiv_id and title and abstract and categories): 
+    if not (arxiv_id and title and abstract and categories):
         raise ValueError("missing field")
-    
-    if not any(c.startswith(WANTED) for c in categories): 
-        return None 
 
-    return { 
-        "arxiv_id": arxiv_id, 
-        "title" : title, 
-        "abstract": abstract, 
-        "authors": authors, 
-        "categories": categories, 
-        "primary_category": categories[0], 
-        "updated": paper.get("update_date")
+    if not any(c.startswith(WANTED) for c in categories):
+        return None
+
+    return {
+        "arxiv_id": arxiv_id,
+        "title": title,
+        "abstract": abstract,
+        "authors": authors,
+        "categories": categories,
+        "primary_category": categories[0],
+        "updated": paper.get("update_date"),
     }
 
 
