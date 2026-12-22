@@ -39,8 +39,8 @@ async def lifespan(app):
                 ).fetchall()
             titles = dict(rows)
             return [
-                {"arxiv_id": i, "title": titles[i], "score": round(float(s), 3)}  
-                for i, s in zip(found, scores[0]) 
+                {"arxiv_id": i, "title": titles[i], "score": round(float(s), 3)}
+                for i, s in zip(found, scores[0])
             ]
 
         app.state.search = search
