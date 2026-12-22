@@ -40,15 +40,46 @@ def parse_line(line):
 
 
 def read_papers(lines, stats):
-    raise NotImplementedError
+    for line in lines:
+        try:
+            row = parse_line(line)
+        except ValueError:
+            stats["rejected"] += 1
+            continue
+        if row is None:
+            stats["skipped"] += 1
+            continue
+        stats["kept"] += 1
+        yield row
 
 
 def batches(rows, size):
-    raise NotImplementedError
+    batch = []
+    for row in rows:
+        batch.append(row)
+        if len(batch) >= size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
 
 
 def upsert(conn, rows):
-    raise NotImplementedError
+    sql = """
+        INSERT INTO papers (arxiv_id, title, abstract, authors,
+                            categories, primary_category, updated)
+        VALUES (%(arxiv_id)s, %(title)s, %(abstract)s, %(authors)s, %(categories)s, %(primary_category)s, %(updated)s)
+        ON CONFLICT (arxiv_id) DO UPDATE SET
+            title = EXCLUDED.title,
+            abstract = EXCLUDED.abstract,
+            authors = EXCLUDED.authors,
+            categories = EXCLUDED.categories,
+            primary_category = EXCLUDED.primary_category,
+            updated = EXCLUDED.updated
+    """
+    with conn.cursor() as cur:
+        cur.executemany(sql, rows)
+    conn.commit()
 
 
 def main():
