@@ -27,7 +27,9 @@ def main():
         results = {"vector": by_vector, "keyword": by_keyword, "hybrid": hybrid}
         for name, found in results.items():
             ids = [papers[i][0] for i in found]
-            score[name].append(recall(ids, good, 5))
+            rc = recall(ids, good, 5)
+            score[name].append(rc)
+            print(query, name, rc)
 
     for name, values in score.items():
         average = sum(values) / len(values)
