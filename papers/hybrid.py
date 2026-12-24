@@ -28,30 +28,48 @@ def rrf(lists, k):
     return sorted(scores, key=scores.get, reverse=True)[:k]
 
 
-def main():
+def load():
     from sentence_transformers import SentenceTransformer
 
     from papers.embed import MODEL
 
     with psycopg.connect(DATABASE_URL) as conn:
-        rows = conn.execute("SELECT title, abstract FROM papers ORDER BY arxiv_id").fetchall()
-    titles = [r[0] for r in rows]
-    keyword = build_keyword([f"{r[0]}. {r[1]}" for r in rows])
+        papers = conn.execute(
+            "SELECT arxiv_id, title, abstract FROM papers ORDER BY arxiv_id"
+        ).fetchall()
+
+    keyword = build_keyword([f"{r[1]}. {r[2]}" for r in papers])
     vectors = np.load("data/embeddings.npz")["vectors"]
 
-    query = sys.argv[1]
-    q = SentenceTransformer(MODEL).encode(query, normalize_embeddings=True)
+    model = SentenceTransformer(MODEL)
+
+    return model, keyword, vectors, papers
+
+
+def search(model, query, keyword, vectors):
+    q = model.encode(query, normalize_embeddings=True)
     by_vector = top_k(q, vectors, 50)[0].tolist()
     by_keyword = keyword_search(keyword, query, 50)
+    hybrid = rrf([by_vector, by_keyword], 50)
+
+    return by_vector, by_keyword, hybrid
+
+
+def main():
+    query = sys.argv[1]
+    model, keyword, vectors, papers = load()
+    by_vector, by_keyword, hybrid = search(
+        model=model, query=query, keyword=keyword, vectors=vectors
+    )
 
     for name, found in [
         ("vector", by_vector),
         ("keyword", by_keyword),
-        ("hybrid", rrf([by_vector, by_keyword], 5)),
+        ("hybrid", hybrid),
     ]:
         print(f"\n{name}")
         for i in found[:5]:
-            print("  ", titles[i])
+            print("  ", papers[i][1])
 
 
 if __name__ == "__main__":

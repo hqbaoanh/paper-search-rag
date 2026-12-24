@@ -1,0 +1,10 @@
+gini
+Cox-Ross-Rubinstein
+Kolmogorov-Smirnov test
+matrix multiplication algorithms
+random forest variable importance
+option pricing with neural networks
+how unequally something is spread across a population
+making a big neural network smaller without losing accuracy
+best pizza in vancouver
+how to renew a passport
