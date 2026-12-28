@@ -1,14 +1,17 @@
 import json
+
 import psycopg
 from confluent_kafka import Consumer
+
 from papers.ingest import DATABASE_URL, upsert
 
-def save(conn, paper, vector): 
+
+def save(conn, paper, vector):
     upsert(conn, [paper])
     conn.execute("UPDATE papers SET vector=%s where arxiv_id =%s", (vector, paper["arxiv_id"]))
     conn.commit()
-    
-    
+
+
 def main():
     from sentence_transformers import SentenceTransformer
 
@@ -39,7 +42,9 @@ def main():
                     continue
                 paper = json.loads(msg.value())
                 text = f"{paper['title']}.{paper['abstract']}"
-                vector = model.encode(text, normalize_embeddings = True, show_progress_bar = False).tolist()
+                vector = model.encode(
+                    text, normalize_embeddings=True, show_progress_bar=False
+                ).tolist()
                 save(conn, paper, vector)
                 print(paper["arxiv_id"], ":", paper["title"])
 
