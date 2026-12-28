@@ -1,47 +1,77 @@
 # Paper Search RAG
 
-A search engine for arXiv papers in math, statistics and machine learning that I'm
-building. You ask a question or paste a paragraph, and it finds the papers closest in
-meaning and writes a short answer that cites them.
+Search for arXiv papers in math, statistics and machine learning by meaning, not only by
+keyword. It covers about 14,500 papers and runs as a small API.
 
-I wanted this after a research job where I spent a summer pulling publication records.
+I got the idea from a research job where I spent a summer pulling publication records.
 Keyword search kept missing papers I knew were related, because the same idea shows up
-under different names. If you search "how unequally something is spread across a
-population" you should get papers on the Gini coefficient, and with keywords you don't.
+under different names.
 
-Right now only the database is set up. The rest of stage 1 is listed below and I'm
-adding it piece by piece.
+Search works. Answers written by an LLM from the papers it finds are next.
 
-## What works
+## How it works
 
-Postgres runs in Docker with a `papers` table keyed on the arXiv id, so loading the
-same paper twice updates it and never duplicates it.
+Paper metadata is loaded into Postgres in batches, and running the load again never creates
+duplicates. Each title and abstract becomes a vector (`all-MiniLM-L6-v2`), and FastAPI
+serves the search from a FAISS HNSW index. There is also a hybrid search that adds BM25
+keyword matching, which only runs from the command line for now.
 
-## What's next
+## Results
 
-Stage 1, in this order:
+HNSW is faster than checking every paper, but it can miss some. This is how many of the true
+top 10 it finds on 500 short queries:
 
-- Load arXiv metadata into Postgres, with tests and CI
-- Embed the abstracts and build a FAISS index
-- A FastAPI endpoint for search
-- Answers written from the retrieved abstracts, with citations
-- A small React page
-- A Docker image and a latency benchmark
+| Search | Recall@10 | Time per query |
+| --- | --- | --- |
+| Exact | 1.000 | 0.31 ms |
+| HNSW, efSearch 50 | 0.962 | |
+| HNSW, efSearch 200 (used) | 0.996 | 0.20 ms |
 
-After that I want to fine-tune the embedding model myself and check it against plain
-keyword search, then replace FAISS with an index I write in C++.
+My first benchmark used whole papers as queries and said efSearch 50 was fine. Then I
+searched "gini coefficient" and the three best papers were missing. Real searches are
+short, so I changed the benchmark to match.
+
+I also compared the three methods on queries I labelled, with an AI model helping on the
+abstracts I wasn't sure about. Recall@5 was 0.73 for vector, 0.74 for keyword and 0.74 for
+hybrid. That is only five queries, so it's too early to pick a winner.
 
 ## Running it
 
-You need Python 3.12 or newer and Docker.
+You need Docker, Python 3.12 and the
+[arXiv metadata file](https://www.kaggle.com/datasets/Cornell-University/arxiv) (over 5 GB)
+in `data/`.
 
 ```bash
-docker compose up -d                
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-model.txt
+
+docker compose up -d
+docker compose exec -T db psql -U papers -d papers < db/001_schema.sql
+
+python -m papers.ingest data/arxiv-metadata-oai-snapshot.json
+python -m papers.embed
+uvicorn papers.api:app
 ```
 
-## Data
+Ingest keeps one line in 80 by default. Then try a search:
 
-The metadata comes from arXiv. I only store titles, abstracts and metadata, and every
-result links back to the paper on arXiv.
+```bash
+curl "localhost:8000/search?q=gini+coefficient&k=5"
+```
 
+The tests use their own database:
+
+```bash
+docker compose exec db createdb -U papers papers_test
+python -m pytest
+```
+
+## What doesn't work yet
+
+- "how unequally something is spread across a population" should find papers on the Gini
+  coefficient. All three methods return epidemics instead.
+- The API only uses vector search.
+
+Next up are answers with checked citations, hybrid search in the API, and loading new papers
+through Kafka.
