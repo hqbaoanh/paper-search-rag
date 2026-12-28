@@ -1,9 +1,19 @@
 import json
-
+import psycopg
 from confluent_kafka import Consumer
+from papers.ingest import DATABASE_URL, upsert
 
-
+def save(conn, paper, vector): 
+    upsert(conn, [paper])
+    conn.execute("UPDATE papers SET vector=%s where arxiv_id =%s", (vector, paper["arxiv_id"]))
+    conn.commit()
+    
+    
 def main():
+    from sentence_transformers import SentenceTransformer
+
+    from papers.embed import MODEL
+
     consumer = Consumer(
         {
             "bootstrap.servers": "localhost:9092",
@@ -16,19 +26,26 @@ def main():
 
     consumer.subscribe(["papers"])
 
-    try:
-        while True:
-            msg = consumer.poll(1.0)
-            if msg is None:
-                continue
-            if msg.error():
-                print(msg.error())
-                continue
-            paper = json.loads(msg.value())
-            print(paper["arxiv_id"], ":", paper["title"])
-    finally:
-        consumer.close()
+    model = SentenceTransformer(MODEL)
+
+    with psycopg.connect(DATABASE_URL) as conn:
+        try:
+            while True:
+                msg = consumer.poll(1.0)
+                if msg is None:
+                    continue
+                if msg.error():
+                    print(msg.error())
+                    continue
+                paper = json.loads(msg.value())
+                text = f"{paper['title']}.{paper['abstract']}"
+                vector = model.encode(text, normalize_embeddings = True, show_progress_bar = False).tolist()
+                save(conn, paper, vector)
+                print(paper["arxiv_id"], ":", paper["title"])
+
+        finally:
+            consumer.close()
 
 
-if __name__ == "main":
+if __name__ == "__main__":
     main()
