@@ -1,9 +1,20 @@
 import json
 
 import psycopg
-from confluent_kafka import Consumer
+from confluent_kafka import Consumer, Producer
 
 from papers.ingest import DATABASE_URL, upsert
+
+
+def read_message(value):
+    paper = json.loads(value)
+    if not isinstance(paper, dict):
+        raise TypeError("not a paper")
+
+    for field in ("arxiv_id", "title", "abstract"):
+        if not paper.get(field):
+            raise ValueError(f"missing {field}")
+    return paper
 
 
 def save(conn, paper, vector):
@@ -26,7 +37,7 @@ def main():
             "enable.auto.commit": False,
         }
     )
-
+    dead = Producer({"bootstrap.servers": "localhost:9092", "acks": "all"})
     consumer.subscribe(["papers"])
 
     model = SentenceTransformer(MODEL)
@@ -40,7 +51,14 @@ def main():
                 if msg.error():
                     print(msg.error())
                     continue
-                paper = json.loads(msg.value())
+                try:
+                    paper = read_message(msg.value())
+                except (TypeError, ValueError) as e:
+                    print("dead:", msg.key(), e)
+                    dead.produce("papers.dead", key=msg.key(), value=msg.value())
+                    dead.flush()
+                    consumer.commit(message=msg, asynchronous=False)
+                    continue
                 text = f"{paper['title']}.{paper['abstract']}"
                 vector = model.encode(
                     text, normalize_embeddings=True, show_progress_bar=False
