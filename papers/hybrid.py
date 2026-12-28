@@ -34,12 +34,13 @@ def load():
     from papers.embed import MODEL
 
     with psycopg.connect(DATABASE_URL) as conn:
-        papers = conn.execute(
-            "SELECT arxiv_id, title, abstract FROM papers ORDER BY arxiv_id"
+        rows = conn.execute(
+            "SELECT arxiv_id, title, abstract, vector FROM papers WHERE vector IS NOT NULL ORDER BY arxiv_id"
         ).fetchall()
 
+    papers = [r[:3] for r in rows]
     keyword = build_keyword([f"{r[1]}. {r[2]}" for r in papers])
-    vectors = np.load("data/embeddings.npz")["vectors"]
+    vectors = np.array([r[3] for r in rows], dtype="float32")
 
     model = SentenceTransformer(MODEL)
 

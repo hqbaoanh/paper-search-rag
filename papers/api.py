@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
 
 import faiss
-import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from psycopg_pool import ConnectionPool
 
 from papers.answer import answer_question
 from papers.ingest import DATABASE_URL
+from papers.vectors import load_vectors
 
 
 def build_index(vectors):
@@ -23,12 +23,12 @@ async def lifespan(app):
 
     from papers.embed import MODEL
 
-    data = np.load("data/embeddings.npz")
-    ids = data["ids"]
-    index = build_index(data["vectors"])
     model = SentenceTransformer(MODEL)
 
     with ConnectionPool(DATABASE_URL) as pool:
+        with pool.connection() as conn:
+            ids, vectors = load_vectors(conn)
+        index = build_index(vectors)
 
         def search(q, k):
             vector = model.encode([q], normalize_embeddings=True)
