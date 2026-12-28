@@ -11,7 +11,11 @@ def read_message(value):
     if not isinstance(paper, dict):
         raise TypeError("not a paper")
 
-    for field in ("authors", "updated", "arxiv_id", "title", "abstract"):
+    for field in ("arxiv_id", "title", "abstract"):
+        if not paper.get(field):
+            raise ValueError(f"missing {field}")
+
+    for field in ("authors", "categories", "primary_category", "updated"):
         if field not in paper:
             raise ValueError(f"missing {field}")
     return paper
