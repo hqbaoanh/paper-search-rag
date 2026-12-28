@@ -103,7 +103,7 @@ def main():
                     text, normalize_embeddings=True, show_progress_bar=False
                 ).tolist()
                 save(conn, paper, vector)
-                
+
                 consumer.commit(message=msg, asynchronous=False)
 
         finally:
