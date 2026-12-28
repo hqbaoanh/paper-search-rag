@@ -47,6 +47,7 @@ def main():
                 ).tolist()
                 save(conn, paper, vector)
                 print(paper["arxiv_id"], ":", paper["title"])
+                consumer.commit(message=msg, asynchronous=False)
 
         finally:
             consumer.close()
