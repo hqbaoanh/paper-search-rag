@@ -50,4 +50,4 @@ jobs:
           ignore-unfixed: true
           exit-code: "0"
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-      - run: docker push -t $IMAGE
+      - run: docker push $IMAGE
