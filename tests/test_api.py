@@ -8,6 +8,12 @@ from papers.api import app
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def no_cache(monkeypatch):
+    monkeypatch.setattr("papers.cache.get", lambda key: None)
+    monkeypatch.setattr("papers.cache.put", lambda key, value: None)
+
+
 @pytest.fixture
 def fake_search():
     paper = {"arxiv_id": "1", "title": "Gini", "abstract": "Inequality", "score": 0.9}

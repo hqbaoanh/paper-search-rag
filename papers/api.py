@@ -6,6 +6,7 @@ import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from psycopg_pool import ConnectionPool
 
+from papers import cache
 from papers.answer import answer_question
 from papers.ingest import DATABASE_URL
 from papers.vectors import load_vectors
@@ -107,6 +108,16 @@ def search(q: str = Query(min_length=2, max_length=300), k: int = Query(10, ge=1
 def ask_papers(q: str = Query(min_length=2, max_length=300)):
     if app.state.search is None:
         raise HTTPException(503, "still loading")
+
+    key = cache.make_key(q, live.get("newest"))
+    saved = cache.get(key)
+    if saved:
+        return saved
+
     results = app.state.search(q, 5)
     found = [(r["arxiv_id"], r["title"], r["abstract"]) for r in results]
-    return {"query": q, **answer_question(q, found), "papers": results}
+    result = answer_question(q, found)
+    ret = {"query": q, **result, "papers": results}
+    if result["reason"] is None:
+        cache.put(key, ret)
+    return ret
