@@ -9,3 +9,6 @@ pytest>=8.0
 
 bm25s
 confluent-kafka
+
+redis 
+
