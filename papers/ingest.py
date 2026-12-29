@@ -94,6 +94,7 @@ def main():
         lines = itertools.islice(f, 0, None, args.every)
         for batch in batches(read_papers(lines, stats), args.batch_size):
             upsert(conn, batch)
+            conn.commit()
         total = conn.execute("SELECT count(*) FROM papers").fetchone()[0]
     print(stats, "rows:", total)
 

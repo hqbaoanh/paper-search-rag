@@ -102,6 +102,7 @@ def main():
 
                 if status == "same":
                     upsert(conn, [paper])
+                    conn.commit()
                     consumer.commit(message=msg, asynchronous=False)
                     continue
 
