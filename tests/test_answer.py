@@ -54,3 +54,11 @@ def test_llm_down(monkeypatch):
     monkeypatch.setattr(answer, "ask", broken)
     result = answer_question("what is gini?", PAPERS)
     assert result == {"answer": None, "reason": "llm unavailable"}
+
+def test_missing_login_counts_as_llm_unavailable(monkeypatch):
+    def no_login(prompt):
+        raise TypeError("Could not resolve authentication method")
+
+    monkeypatch.setattr("papers.answer.ask", no_login)
+    result = answer_question("gini", [("2101.00001", "title", "abstract")])
+    assert result == {"answer": None, "reason": "llm unavailable"}
