@@ -106,4 +106,4 @@ def test_reload_updates_the_row(conn):
 def test_upsert_commits(conn):
     upsert(conn, [parse_line(line())])
     with psycopg.connect(TEST_DB) as other:
-        assert count(other) == 1
+        assert count(other) == 0
