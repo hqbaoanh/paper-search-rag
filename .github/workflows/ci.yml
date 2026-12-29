@@ -31,3 +31,23 @@ jobs:
       - run: ruff check .
       - run: ruff format --check . 
       - run: python -m pytest
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/hqbaoanh/paper-search-rag:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t paper-search .
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - run: docker push -t $IMAGE
