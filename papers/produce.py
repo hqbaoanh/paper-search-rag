@@ -4,7 +4,7 @@ import json
 
 from confluent_kafka import Producer
 
-from papers.ingest import read_papers
+from papers.ingest import KAFKA_SERVERS, read_papers
 
 failed = 0
 
@@ -22,7 +22,7 @@ def main():
     ap.add_argument("--every", type=int, default=800)
     args = ap.parse_args()
 
-    producer = Producer({"bootstrap.servers": "localhost:9092", "acks": "all"})
+    producer = Producer({"bootstrap.servers": KAFKA_SERVERS, "acks": "all"})
     stats = {"kept": 0, "skipped": 0, "rejected": 0}
     with open(args.path, encoding="utf-8") as f:
         lines = itertools.islice(f, args.start, None, args.every)

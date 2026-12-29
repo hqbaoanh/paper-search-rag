@@ -6,6 +6,7 @@ import os
 import psycopg
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://papers:papers@localhost:5432/papers")
+KAFKA_SERVERS = os.getenv("KAFKA_SERVERS", "localhost:9092")
 WANTED = ("math.", "stat.", "cs.LG")
 
 

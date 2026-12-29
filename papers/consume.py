@@ -3,7 +3,7 @@ import json
 import psycopg
 from confluent_kafka import Consumer, Producer
 
-from papers.ingest import DATABASE_URL, upsert
+from papers.ingest import DATABASE_URL, KAFKA_SERVERS, upsert
 
 
 def read_message(value):
@@ -63,14 +63,14 @@ def main():
 
     consumer = Consumer(
         {
-            "bootstrap.servers": "localhost:9092",
+            "bootstrap.servers": KAFKA_SERVERS,
             "broker.address.family": "v4",
             "group.id": "embedder",
             "auto.offset.reset": "earliest",
             "enable.auto.commit": False,
         }
     )
-    dead = Producer({"bootstrap.servers": "localhost:9092", "acks": "all"})
+    dead = Producer({"bootstrap.servers": KAFKA_SERVERS, "acks": "all"})
     consumer.subscribe(["papers"])
 
     model = SentenceTransformer(MODEL)
