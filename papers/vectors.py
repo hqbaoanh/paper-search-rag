@@ -8,6 +8,6 @@ def load_vectors(conn):
     ).fetchall()
     conn.commit()
     ids = [r[0] for r in rows]
-    vectors = np.array([r[1] for r in rows], default="float32")
+    vectors = np.array([r[1] for r in rows], dtype="float32")
 
     return ids, vectors
