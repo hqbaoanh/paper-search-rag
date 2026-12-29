@@ -3,6 +3,8 @@ import os
 
 import redis
 
+from papers.answer import PROMPT_VERSION
+
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 client = redis.Redis.from_url(REDIS_URL, socket_timeout=1, socket_connect_timeout=1)
 
@@ -10,7 +12,7 @@ client = redis.Redis.from_url(REDIS_URL, socket_timeout=1, socket_connect_timeou
 def make_key(query, version):
     question = query.strip().lower()
 
-    text = f"ask:{version}:{question}"
+    text = f"ask:{PROMPT_VERSION}:{version}:{question}"
     return text
 
 

@@ -3,6 +3,7 @@ import re
 import anthropic
 
 REFUSAL = "Cannot find relevant information"
+PROMPT_VERSION = "v2"
 
 
 def build_prompt(query, found):
@@ -11,6 +12,7 @@ def build_prompt(query, found):
     return f"""
 Use only the papers below to answer the question.
 Cite the ID of each paper you use in brackets, like [2508.02965].
+Write 3 to 5 plain sentences. Don't use Markdown, bullets or bold.
 If the papers don't answer the question, say only: "{REFUSAL}". 
 
 Papers: 
