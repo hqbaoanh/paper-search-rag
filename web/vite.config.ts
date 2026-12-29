@@ -6,5 +6,5 @@ export default defineConfig({
   server: {
     proxy: { '/ask': 'http://localhost:8001' },
   },
-  test: { environment: 'jsdom', globals: true },
+  test: { environment: 'jsdom', globals: true, include: ['src/**/*.test.tsx'] },
 })
