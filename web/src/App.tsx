@@ -1,13 +1,7 @@
 import { useState } from 'react'
 import { PaperCard } from './PaperCard'
 import type { Answer } from './types'
-
-// const example = {
-//   arxiv_id: '1808.06934',
-//   title: 'Title',
-//   abstract: 'A short abstract',
-//   score: 0.531,
-// }
+import { AnswerText } from './AnswerText'
 
 
 const messages: Record<string, string> = {
@@ -16,6 +10,7 @@ const messages: Record<string, string> = {
     'bad citation': "The answer couldn't be verified, so it isn't shown.",
     'no citation': "The answer couldn't be verified, so it isn't shown.",
 }
+
 
 export default function App() {
     const [question, setQuestion] = useState('')
@@ -47,7 +42,7 @@ export default function App() {
             {error && <p role = "alert">{error}</p>}
             {result?.reason && <p>{messages[result.reason]}</p>}
             {loading && <p>Cooking an answer...</p>}
-            {result?.answer && <p>{result.answer}</p>} 
+            {result?.answer && <AnswerText text={result.answer}/>} 
             {result?.papers.map((p) => <PaperCard key={p.arxiv_id} paper={p} />)}
         </main>
     )
