@@ -51,7 +51,8 @@ def answer_question(query, found):
     prompt = build_prompt(query, found)
     try:
         answer = ask(prompt)
-    except anthropic.AnthropicError:
+    except (anthropic.AnthropicError, TypeError) as e:
+        print("llm failed", e)
         return {"answer": None, "reason": "llm unavailable"}
 
     if REFUSAL in answer:
