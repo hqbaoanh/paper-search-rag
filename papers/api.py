@@ -1,12 +1,16 @@
+import threading
 from contextlib import asynccontextmanager
 
 import faiss
+import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from psycopg_pool import ConnectionPool
 
 from papers.answer import answer_question
 from papers.ingest import DATABASE_URL
 from papers.vectors import load_vectors
+
+live = {}
 
 
 def build_index(vectors):
@@ -26,11 +30,20 @@ async def lifespan(app):
     model = SentenceTransformer(MODEL)
 
     with ConnectionPool(DATABASE_URL) as pool:
-        with pool.connection() as conn:
-            ids, vectors = load_vectors(conn)
-        index = build_index(vectors)
+
+        def refresh():
+            with pool.connection() as conn:
+                newest = conn.execute("SELECT max(embedded_at) FROM papers").fetchone()[0]
+                if live and newest == live["newest"]:
+                    return
+                ids, vectors = load_vectors(conn)
+            live["data"] = (ids, build_index(vectors))
+            live["newest"] = newest
+
+        refresh()
 
         def search(q, k):
+            ids, index = live["data"]
             vector = model.encode([q], normalize_embeddings=True)
             scores, positions = index.search(vector, k)
             found = [str(ids[i]) for i in positions[0]]
@@ -52,7 +65,18 @@ async def lifespan(app):
             ]
 
         app.state.search = search
+        stop = threading.Event()
+
+        def keep_fresh():
+            while not stop.wait(30):
+                try:
+                    refresh()
+                except psycopg.Exception as e:
+                    print("refresh failed:", e)
+
+        threading.Thread(target=keep_fresh, daemon=True).start()
         yield
+        stop.set()
         app.state.search = None
 
 

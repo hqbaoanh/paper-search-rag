@@ -23,7 +23,10 @@ def read_message(value):
 
 def save(conn, paper, vector):
     upsert(conn, [paper])
-    conn.execute("UPDATE papers SET vector=%s where arxiv_id =%s", (vector, paper["arxiv_id"]))
+    conn.execute(
+        "UPDATE papers SET vector=%s, embedded_at = now() where arxiv_id =%s",
+        (vector, paper["arxiv_id"]),
+    )
     conn.commit()
 
 
