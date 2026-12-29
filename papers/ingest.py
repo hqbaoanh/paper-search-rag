@@ -79,7 +79,6 @@ def upsert(conn, rows):
     """
     with conn.cursor() as cur:
         cur.executemany(sql, rows)
-    conn.commit()
 
 
 def main():

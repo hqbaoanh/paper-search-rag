@@ -71,7 +71,7 @@ async def lifespan(app):
             while not stop.wait(30):
                 try:
                     refresh()
-                except psycopg.Exception as e:
+                except psycopg.Error as e:
                     print("refresh failed:", e)
 
         threading.Thread(target=keep_fresh, daemon=True).start()
