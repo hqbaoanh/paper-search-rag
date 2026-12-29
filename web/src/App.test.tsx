@@ -23,3 +23,10 @@ test('shows the papers when the LLM is down', async () => {
   expect(await screen.findByText(/closest papers/)).toBeTruthy()
   expect(screen.getByText('Gini')).toBeTruthy()
 })
+
+test('shows an error when the API fails', async () => {
+    fakeApi({}, 500)
+    await askSomething()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/went wrong/)
+    expect(screen.getByRole('button', { name: 'Ask' })).toHaveProperty('disabled', false)
+  })
