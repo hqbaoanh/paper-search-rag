@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PaperCard } from './PaperCard'
 import type { Answer } from './types'
 import { AnswerText } from './AnswerText'
+import saved from './examples.json'
 
 
 const messages: Record<string, string> = {
@@ -10,14 +11,7 @@ const messages: Record<string, string> = {
     'bad citation': "The answer couldn't be verified, so it isn't shown.",
     'no citation': "The answer couldn't be verified, so it isn't shown.",
 }
-const examples = [
-    'How do neural networks learn?',
-    'How does attention work in transformers?',
-    'Can small changes to an image fool a neural network?',
-    'How can robots learn from trial and error?',
-    'How do recommendation systems work?',
-    'Why do deep networks overfit?',
-]
+const examples = Object.entries(saved) as [string, Answer][]
 
 export default function App() {
     const [question, setQuestion] = useState('')
@@ -36,10 +30,16 @@ export default function App() {
             if (!response.ok) throw new Error(`status ${response.status}`)
             setResult(await response.json())
         } catch {
-            setError('Something went wrong. Try again')
+            setError('Something went wrong. The live search may be paused, so try an example question.')
         } finally {
             setLoading(false)
         }
+    }
+
+    function showExample(q: string, answer: Answer) {
+        setQuestion(q)
+        setError('')
+        setResult(answer)
     }
 
     function goHome() {
@@ -68,7 +68,7 @@ export default function App() {
             {!home && !loading && <button className="back" onClick={goHome}>Back to questions</button>}
             {home && (
                 <div className="tiles">
-                    {examples.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}
+                    {examples.map(([q, answer]) => <button key={q} onClick={() => showExample(q, answer)}>{q}</button>)}
                 </div>
             )}
             {error && <p role="alert">{error}</p>}
