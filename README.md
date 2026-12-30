@@ -1,12 +1,22 @@
-# Paper Search RAG
+<h1 align="center">Paper Search RAG</h1>
 
-Ask a question in plain English and get a short answer that cites the arXiv papers it came from.
+<p align="center">
+  Ask a question in plain English and get a short answer that cites the arXiv papers it came from.
+</p>
 
-[![CI](https://github.com/hqbaoanh/paper-search-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/hqbaoanh/paper-search-rag/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://dbw645h0pvfls.cloudfront.net"><b>Try it live</b></a> ·
+  <a href="#results">Results</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#running-it">Run it yourself</a> ·
+  <a href="https://github.com/hqbaoanh/paper-search-rag/actions/workflows/ci.yml">Tests</a>
+</p>
 
-**[Try it live](https://dbw645h0pvfls.cloudfront.net)**
-
-![An answer with its cited papers](docs/screenshot.png)
+<p>
+  <a href="https://dbw645h0pvfls.cloudfront.net">
+    <img src="docs/screenshot.png" alt="A question, a short answer with citations, and the papers it cites" width="100%">
+  </a>
+</p>
 
 It searches more than 21,000 papers in math, statistics and machine learning. If an answer
 cites a paper that the search didn't find, the answer is hidden and only the papers are shown.
