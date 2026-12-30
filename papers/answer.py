@@ -61,9 +61,11 @@ def answer_question(query, found):
         return {"answer": None, "reason": "no evidence"}
 
     if fake_citations(answer, found):
+        print("bad citation", query, answer)
         return {"answer": None, "reason": "bad citation"}
 
     if not cited_ids(answer):
+        print("no citation", query, answer)
         return {"answer": None, "reason": "no citation"}
 
     return {"answer": answer, "reason": None}

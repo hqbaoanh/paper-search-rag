@@ -1,6 +1,6 @@
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/paper-search/api"
-  retention_in_days = 7
+  retention_in_days = 90
 }
 
 resource "aws_iam_role" "starter" {
@@ -47,7 +47,7 @@ resource "aws_ecs_task_definition" "api" {
 
   container_definitions = jsonencode([{
     name         = "api"
-    image        = "${aws_ecr_repository.library.repository_url}:v1"
+    image        = "${aws_ecr_repository.library.repository_url}:live"
     essential    = true
     portMappings = [{ containerPort = 8000, hostPort = 8000, protocol = "tcp" }]
     secrets = [
@@ -71,6 +71,10 @@ resource "aws_ecs_service" "api" {
   task_definition                   = aws_ecs_task_definition.api.arn
   desired_count                     = 1
   launch_type                       = "FARGATE"
+  deployment_circuit_breaker { 
+    enable = true 
+    rollback = true
+  }
   health_check_grace_period_seconds = 300
 
   network_configuration {
