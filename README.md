@@ -18,6 +18,10 @@
   </a>
 </p>
 
+https://github.com/user-attachments/assets/564ed5ff-6da8-479b-afa5-ce254da2334e
+
+The example questions always work. Live search may be paused between demos to save cost.
+
 It searches more than 21,000 papers in math, statistics and machine learning. If an answer
 cites a paper that the search didn't find, the answer is hidden and only the papers are shown.
 
@@ -104,8 +108,8 @@ You need Docker, Python 3.12, Node 22 and the
 [arXiv metadata file](https://www.kaggle.com/datasets/Cornell-University/arxiv) (over 5 GB)
 in `data/`.
 
-Or skip the download and use the 200 papers in `sample/papers.json`, with
-`python -m papers.ingest sample/papers.json --every 1` in place of the ingest line below.
+Or skip the download and use the 200 papers in `sample/papers.jsonl`, with
+`python -m papers.ingest sample/papers.jsonl --every 1` in place of the ingest line below.
 
 Load the papers:
 
