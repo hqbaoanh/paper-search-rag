@@ -67,3 +67,42 @@ jobs:
           exit-code: "0"
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
       - run: docker push $IMAGE
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      IMAGE: ghcr.io/hqbaoanh/paper-search-rag:${{ github.sha }}
+      STORE: ${{ vars.STORE_URL }}
+      BUCKET: ${{ vars.PAGE_BUCKET }}
+      DISTRIBUTION: ${{ vars.DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.DEPLOYER_ARN }}
+          aws-region: us-east-2
+
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - run: aws ecr get-login-password | docker login -u AWS --password-stdin ${STORE%%/*}
+      - run: docker pull $IMAGE
+      - run: docker tag $IMAGE $STORE:${{ github.sha }}
+      - run: docker tag $IMAGE $STORE:live
+      - run: docker push $STORE:${{ github.sha }}
+      - run: docker push $STORE:live
+
+      - run: aws ecs update-service --cluster paper-search --service api --force-new-deployment --query service.serviceName
+      - run: aws ecs wait services-stable --cluster paper-search --services api
+
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: aws s3 sync web/dist s3://$BUCKET --delete
+      - run: aws cloudfront create-invalidation --distribution-id $DISTRIBUTION --paths "/*"

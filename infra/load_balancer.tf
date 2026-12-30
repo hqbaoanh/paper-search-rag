@@ -45,7 +45,7 @@ resource "aws_lb_target_group" "api" {
   protocol    = "HTTP"
   target_type = "ip"
   vpc_id      = data.aws_vpc.main.id
-
+  deregistration_delay = 60
   health_check {
     path = "/readyz"
   }
