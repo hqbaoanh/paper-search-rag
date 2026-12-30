@@ -1,63 +1,140 @@
 # Paper Search RAG
 
-Search for arXiv papers in math, statistics and machine learning by meaning, not only by
-keyword. It covers about 14,500 papers and runs as a small API.
+Ask a question in plain English and get a short answer that cites the arXiv papers it came from.
+
+[![CI](https://github.com/hqbaoanh/paper-search-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/hqbaoanh/paper-search-rag/actions/workflows/ci.yml)
+
+**[Try it live](https://dbw645h0pvfls.cloudfront.net)**
+
+![An answer with its cited papers](docs/screenshot.png)
+
+It searches more than 21,000 papers in math, statistics and machine learning. If an answer
+cites a paper that the search didn't find, the answer is hidden and only the papers are shown.
 
 I got the idea from a research job where I spent a summer pulling publication records.
 Keyword search kept missing papers I knew were related, because the same idea shows up
 under different names.
 
-Search works. Answers written by an LLM from the papers it finds are next.
+**Live on AWS:** Python, FastAPI, FAISS, PostgreSQL (RDS), React, TypeScript, Docker,
+Terraform and GitHub Actions.
 
-## How it works
-
-Paper metadata is loaded into Postgres in batches, and running the load again never creates
-duplicates. Each title and abstract becomes a vector (`all-MiniLM-L6-v2`), and FastAPI
-serves the search from a FAISS HNSW index. There is also a hybrid search that adds BM25
-keyword matching, which only runs from the command line for now.
+**Runs locally in Docker Compose:** Kafka for new papers and Redis for repeated questions.
 
 ## Results
 
-HNSW is faster than checking every paper, but it can miss some. This is how many of the true
-top 10 it finds on 500 short queries:
+| What I measured | Result |
+| --- | --- |
+| Share of the true top 10 papers found (recall@10), on 500 short queries | 96.2% to 99.6% |
+| FAISS lookup, not counting the time to embed the question | 0.20 ms, against 0.31 ms for exact search |
+| Kafka crash test, consumer killed with 1,013 papers still waiting | All 1,436 papers saved, none lost or duplicated |
+| Same question again, served from Redis without calling Claude | 4.6 s to 5 ms |
+| Docker image size | 10.5 GB to 2.2 GB |
+| From `git push` to live on AWS | Under 8 minutes |
 
-| Search | Recall@10 | Time per query |
-| --- | --- | --- |
-| Exact | 1.000 | 0.31 ms |
-| HNSW, efSearch 50 | 0.962 | |
-| HNSW, efSearch 200 (used) | 0.996 | 0.20 ms |
+The search numbers come from an earlier index of 14,513 papers. The Kafka and Redis numbers
+were measured on my laptop.
 
-My first benchmark used whole papers as queries and said efSearch 50 was fine. Then I
-searched "gini coefficient" and the three best papers were missing. Real searches are
-short, so I changed the benchmark to match.
+## How it works
 
-I also compared the three methods on queries I labelled, with an AI model helping on the
-abstracts I wasn't sure about. Recall@5 was 0.73 for vector, 0.74 for keyword and 0.74 for
-hybrid. That is only five queries, so it's too early to pick a winner.
+```mermaid
+flowchart LR
+    user([You]) --> cf[CloudFront]
+    cf --> page[React page on S3]
+    cf -- /ask --> lb[Load balancer]
+    lb --> api[FastAPI on ECS Fargate]
+    api --> db[(PostgreSQL on RDS)]
+    api --> llm[Claude]
+```
+
+1. The API turns the question into a vector and finds the five closest papers in a FAISS index.
+2. Claude writes an answer using only those five abstracts.
+3. The API checks that every cited paper is one of the five before it shows the answer.
+
+| Part | What it uses |
+| --- | --- |
+| Embeddings | `all-MiniLM-L6-v2`, 384 dimensions, on the title and abstract |
+| Index | FAISS HNSW, M 32, efConstruction 200, efSearch 200 |
+| Answers | Claude Haiku 5.5 (`claude-haiku-5-5`) |
+
+New papers come in through Kafka. A consumer creates the vector and saves the paper to
+PostgreSQL. The API checks for new papers every 30 seconds and rebuilds its index in the
+background, so it doesn't need a restart.
+
+## Choices I made
+
+**Testing search with short queries.** My first benchmark used whole papers as queries and
+said the faster setting was fine. Then I searched "gini coefficient" and the three best
+papers were missing. Real searches are short, so I changed the benchmark and tuned the index
+again.
+
+**HNSW, even though exact search is fast enough.** With this many papers the two are 0.11 ms
+apart, so HNSW isn't needed yet. Exact search slows down in step with the number of papers,
+and arXiv has over 3 million, so I wanted to learn what recall I'd give up and how to
+measure it.
+
+**Kafka, even though a script would do.** A batch of 1,400 papers doesn't need a message
+broker. I used one to learn what happens when a consumer dies halfway, and tested it by
+killing one.
+
+**Saving before moving the Kafka offset.** If the consumer crashes in between, it reads the
+same paper twice. Saving a paper twice changes nothing, but skipping one would lose it.
+
+**No AWS keys in GitHub.** GitHub Actions gets a short-lived role through OIDC. It can push
+an image, restart the API and update the page, and nothing else.
+
+**One way in.** The load balancer only accepts traffic from CloudFront, so people can't go
+around it and call the API directly.
+
+**Fargate, not Kubernetes.** It's one small service, so a cluster would be more work to run
+than the app itself.
 
 ## Running it
 
-You need Docker, Python 3.12 and the
+You need Docker, Python 3.12, Node 22 and the
 [arXiv metadata file](https://www.kaggle.com/datasets/Cornell-University/arxiv) (over 5 GB)
 in `data/`.
 
+Or skip the download and use the 200 papers in `sample/papers.json`, with
+`python -m papers.ingest sample/papers.json --every 1` in place of the ingest line below.
+
+Load the papers:
+
 ```bash
+mkdir -p data
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-model.txt
 
-docker compose up -d
-docker compose exec -T db psql -U papers -d papers < db/001_schema.sql
+docker compose up -d db redis
+cat db/*.sql | docker compose exec -T db psql -U papers -d papers
 
 python -m papers.ingest data/arxiv-metadata-oai-snapshot.json
 python -m papers.embed
-uvicorn papers.api:app
+python -m papers.backfill
 ```
 
-Ingest keeps one line in 80 by default. Then try a search:
+Ingest keeps one line in 80 by default. `embed` writes the vectors to a file and `backfill`
+copies them into PostgreSQL. Start the API:
 
 ```bash
-curl "localhost:8000/search?q=gini+coefficient&k=5"
+export ANTHROPIC_API_KEY=your-key
+uvicorn papers.api:app --port 8001
+```
+
+Without a key you still get the papers, just no written answer. In a second terminal, start
+the page and open http://localhost:5173:
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+To send new papers through Kafka:
+
+```bash
+docker compose up -d --build kafka consumer
+python -m papers.produce data/arxiv-metadata-oai-snapshot.json
 ```
 
 The tests use their own database:
@@ -65,13 +142,20 @@ The tests use their own database:
 ```bash
 docker compose exec db createdb -U papers papers_test
 python -m pytest
+cd web && npm test
 ```
 
 ## What doesn't work yet
 
 - "how unequally something is spread across a population" should find papers on the Gini
-  coefficient. All three methods return epidemics instead.
-- The API only uses vector search.
+  coefficient, but it returns epidemics. Keyword search gets it wrong too. My guess is that
+  "spread" and "population" pull both towards disease, and nothing in the question says
+  income or inequality. I'd try a model trained on scientific text next.
+- The site only uses vector search. Hybrid search with BM25 works from the command line, but
+  I haven't labelled enough queries to know if it's better.
+- The citation check proves that a paper was found, not that the sentence about it is right.
 
-Next up are answers with checked citations, hybrid search in the API, and loading new papers
-through Kafka.
+## Next
+
+- Redis on AWS, so a repeated question doesn't pay for Claude twice.
+- A limit on questions per person, so nobody can run up the bill.
